@@ -293,6 +293,17 @@ class HDPMiddleware:
         chain.append(hop_record)
         return hop_record
 
+    def _verify_provenance(
+        self, token: dict[str, Any] | None
+    ) -> tuple[VerificationResult | None, str | None]:
+        try:
+            return (
+                verify_token(token, self.trusted_key, policy=self.verification_policy),
+                None,
+            )
+        except Exception as error:
+            return None, f"HDP verification unavailable: {error}"
+
     def gate(
         self,
         function_call: dict[str, Any],
@@ -303,28 +314,24 @@ class HDPMiddleware:
             self._application_decision(function_call)
         )
         hop_record = None
-        provenance_error = None
+        verification, provenance_error = self._verify_provenance(token)
 
-        if allowed and token is not None:
+        if (
+            allowed
+            and token is not None
+            and verification is not None
+            and verification.valid
+        ):
             try:
                 hop_record = self._append_hop(
                     token, tool_name, requires_confirmation
                 )
             except Exception as error:
                 provenance_error = str(error)
-
-        try:
-            verification = verify_token(
-                token, self.trusted_key, policy=self.verification_policy
-            )
-        except Exception as error:
-            verification = None
-            message = f"HDP verification unavailable: {error}"
-            provenance_error = (
-                f"{provenance_error}; {message}"
-                if provenance_error is not None
-                else message
-            )
+            else:
+                verification, verification_error = self._verify_provenance(token)
+                if verification_error is not None:
+                    provenance_error = verification_error
         decision = ToolDecision(
             allowed=allowed,
             reason=reason,
