@@ -1,6 +1,6 @@
 # Gemma 4 function calls with HDP
 
-This example records human delegation provenance for Gemma 4 tool calls. It follows the [HDP Agentic Delegation Internet-Draft, revision -04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation-04/) and uses [`hdp-core-py`](https://pypi.org/project/hdp-core-py/) for token signing, hop signing, and offline verification.
+This example records human delegation provenance for Gemma 4 tool calls. It follows the [HDP Agentic Delegation Internet-Draft, revision -04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/04/) and uses [`hdp-core-py`](https://pypi.org/project/hdp-core-py/) for token signing, hop signing, and offline verification.
 
 ## Protocol versions
 
@@ -100,7 +100,7 @@ The notebook retains a separate illustrative HDP-P extension payload for embodie
 
 ## References
 
-- [HDP Agentic Delegation Internet-Draft, revision -04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation-04/)
+- [HDP Agentic Delegation Internet-Draft, revision -04](https://datatracker.ietf.org/doc/draft-helixar-hdp-agentic-delegation/04/)
 - [HDP source repository](https://github.com/Helixar-AI/HDP)
 - [hdp-core-py on PyPI](https://pypi.org/project/hdp-core-py/)
 - [HDP-P companion reference](https://doi.org/10.5281/ZENODO.19332440)
