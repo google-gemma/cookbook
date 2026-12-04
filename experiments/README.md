@@ -5,6 +5,7 @@ This directory contains research experiments and examples using Google's Gemma m
 ## Projects
 
 *   **[VaultGemma](#vaultgemma)**: Privacy-focused fine-tuning with differential privacy.
+*   **[CellGemma](#cellgemma)**: Single-cell perturbation response prediction built on Gemma 4 E4B.
 *   **[T5Gemma](#t5gemma)**: Encoder-decoder variant of Gemma.
 *   **[TranslateGemma](#translategemma)**: Translation models built on Gemma 3
 
@@ -137,3 +138,15 @@ TranslateGemma models are designed to handle translation tasks across 55 languag
 | :--- | :--- |
 | [[TranslateGemma]Example.ipynb]([TranslateGemma]Example.ipynb) | Guide to inference with TranslateGemma via Hugging Face |
 | [[TranslateGemma]Using_with_Transformersjs.ipynb]([TranslateGemma]Using_with_Transformersjs.ipynb) | Guide to inference with TranslateGemma via [Transformers.js](https://github.com/huggingface/transformers.js) |
+
+---
+
+## CellGemma
+
+CellGemma (`google/cellgemma-e4b`) is built on the Gemma 4 E4B architecture and predicts single-cell transcriptional responses to small molecules, genetic knockdowns, and cytokines.
+
+### Notebooks
+
+| Notebook Name | Description |
+| :--- | :--- |
+| [[CellGemma]Batched_Small_Molecule_Screening_with_Hugging_Face.ipynb](CellGemma/[CellGemma]Batched_Small_Molecule_Screening_with_Hugging_Face.ipynb) | Guide to batched small-molecule screening, RDKit canonical SMILES handling, and Stage-2 expression reconstruction via Hugging Face |
