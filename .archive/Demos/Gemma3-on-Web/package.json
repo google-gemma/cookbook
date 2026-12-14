@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "marked": "^15.0.4",
     "react": "19.1.1",
     "react-dom": "19.1.1"
