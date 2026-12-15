@@ -55,7 +55,7 @@ jobs:
       run: |
         if [ "${{ github.event_name }}" == "pull_request" ]; then
           # Only check notebooks modified in this pull request
-          readarray -t changed_notebooks < <(git diff --name-only main --diff-filters="d" -- ":(exclude)TxGemma/" | grep '\.ipynb$' || true)
+          readarray -t changed_notebooks < <(git diff --name-only main --diff-filter="d" -- ":(exclude)TxGemma/" | grep '\.ipynb$' || true)
         else
           # Manual run, check everything
           readarray -t changed_notebooks < <(find . -name '*.ipynb')
@@ -68,7 +68,7 @@ jobs:
           echo "Lint check with nblint:"
           python3 -m tensorflow_docs.tools.nblint \
             --styles=google,tensorflow \
-            --arg=repo:google-gemini/gemma-cookbook \
+            --arg=repo:google-gemma/cookbook \
             --arg=branch:main \
             --exclude_lint=tensorflow::button_download \
             --exclude_lint=tensorflow::button_website \
