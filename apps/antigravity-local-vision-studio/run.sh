@@ -15,14 +15,14 @@
 
 # Runs Antigravity Local Vision Studio on 127.0.0.1:8765 (zero cloud API keys).
 #
-#   ./run.sh                                      starts web studio (gemma4-26b)
-#   MODEL=e2b ./run.sh --backend cpu --vision_backend cpu
-#                                                 runs compact Gemma 4 E2B on CPU
+#   ./run.sh --backend cpu --vision_backend cpu
+#                                                 runs Gemma 4 E2B on CPU (walkthrough)
+#   ./run.sh                                      starts web studio (gemma4-e2b, GPU default)
 #   LITERT_MODEL_PATH=/path/to/model.litertlm ./run.sh
 #                                                 uses an explicit checkpoint path
 #   ./run.sh --dry_run                            validates SDK config only
 #   ./run.sh --image sketch.png --prompt "..."    runs one-shot headless CLI mode
-#   ./run.sh --provider openai                    uses a local Ollama/OpenAI server
+#   ./run.sh --provider local-openai              uses a local OpenAI-compatible server on localhost
 #
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -72,8 +72,8 @@ cleanup_partial_venv() {
 trap cleanup_partial_venv EXIT
 
 NEED_INSTALL=0
-if [[ "$PROVIDER" == "openai" ]]; then
-  if [[ ! -x ./.venv/bin/python || ( ! -f ./.venv/.installed-openai && ! -f ./.venv/.installed-litert ) ]]; then
+if [[ "$PROVIDER" == "local-openai" ]]; then
+  if [[ ! -x ./.venv/bin/python || ( ! -f ./.venv/.installed-local-openai && ! -f ./.venv/.installed-litert ) ]]; then
     NEED_INSTALL=1
   fi
 else
@@ -83,7 +83,7 @@ else
 fi
 
 if [[ "$NEED_INSTALL" -eq 1 ]]; then
-  if [[ ! -x ./.venv/bin/python || ! -f ./.venv/.installed-openai ]]; then
+  if [[ ! -x ./.venv/bin/python || ! -f ./.venv/.installed-local-openai ]]; then
     echo "==> Creating virtual environment (.venv) and installing dependencies..."
     rm -rf ./.venv
     SETUP_CLEANUP_VENV=1
@@ -92,9 +92,9 @@ if [[ "$NEED_INSTALL" -eq 1 ]]; then
   else
     echo "==> Installing LiteRT-LM dependencies into existing .venv..."
   fi
-  if [[ "$PROVIDER" == "openai" ]]; then
+  if [[ "$PROVIDER" == "local-openai" ]]; then
     ./.venv/bin/pip install "google-antigravity>=0.1.24"
-    touch ./.venv/.installed-openai
+    touch ./.venv/.installed-local-openai
   else
     ./.venv/bin/pip install -r requirements.txt
     touch ./.venv/.installed-litert

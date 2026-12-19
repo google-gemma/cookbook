@@ -25,19 +25,20 @@ cloud API keys:
    its in-memory KV cache automatically, streams `types.Thought` + `types.Text`
    via `response.chunks`, tracks live TTFT, and shows an SDK Call Inspector.
 
-Prerequisites (google-antigravity >= 0.1.24, litert-lm >= 0.19.1; 24 GB+ VRAM
-or unified memory recommended for Gemma 4 26B; ~16.4 GB download):
+Prerequisites (google-antigravity >= 0.1.24, litert-lm >= 0.19.1; ~2.6 GB
+download for Gemma 4 E2B):
   pip install -U "google-antigravity>=0.1.24" "litert-lm>=0.19.1"
   litert-lm import \
-    --from-huggingface-repo=litert-community/gemma-4-26B-A4B-it-litert-lm \
-    gemma-4-26B-A4B-it-gpu.litertlm gemma4-26b
-  (Re-run with `-gpu.litertlm` if you previously imported `-web.litertlm`.)
+    --from-huggingface-repo=litert-community/gemma-4-E2B-it-litert-lm \
+    gemma-4-E2B-it.litertlm gemma4-e2b
 
 Usage:
-  python local_vision_studio.py                    # Web UI on 127.0.0.1:8765
-  python local_vision_studio.py --dry_run          # Validate config only
-  python local_vision_studio.py --image ui.png     # One-shot headless CLI
-  python local_vision_studio.py --provider openai  # Local Ollama/OpenAI server
+  python local_vision_studio.py --backend cpu --vision_backend cpu
+                                                         # CPU walkthrough mode
+  python local_vision_studio.py                          # Web UI (GPU default)
+  python local_vision_studio.py --dry_run                # Validate config only
+  python local_vision_studio.py --image ui.png           # One-shot headless CLI
+  python local_vision_studio.py --provider local-openai  # Localhost server
 """
 
 from __future__ import annotations
@@ -86,10 +87,10 @@ DEFAULT_LITERT_MODELS_DIR = os.path.abspath(
     os.path.expanduser("~/.litert-lm/models")
 )
 DEFAULT_GEMMA4_MODEL_PATH = os.path.join(
-    DEFAULT_LITERT_MODELS_DIR, "gemma4-26b", "model.litertlm"
+    DEFAULT_LITERT_MODELS_DIR, "gemma4-e2b", "model.litertlm"
 )
 DEFAULT_OPENAI_BASE_URL = "http://localhost:11434/v1"
-DEFAULT_OPENAI_MODEL = "gemma-4-26B-A4B-it"
+DEFAULT_OPENAI_MODEL = "gemma-4-E2B-it"
 DEFAULT_PORT = 8765
 LOOPBACK_HOST = "127.0.0.1"
 
@@ -99,7 +100,7 @@ MAX_PROMPT_CHARS = 8000
 MAX_PREVIEW_DOCUMENTS = 16
 RATE_LIMIT_MAX_REQUESTS = 30
 RATE_LIMIT_WINDOW_SECONDS = 60.0
-RESET_TIMEOUT_SECONDS = 300.0  # Aligns with LiteRT 26B reload + warmup
+RESET_TIMEOUT_SECONDS = 300.0  # Aligns with LiteRT reload + warmup
 
 SESSION_COOKIE_NAME = "vision_studio_session"
 CSRF_HEADER_NAME = "X-CSRF-Token"
@@ -187,9 +188,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
   )
   p.add_argument(
       "--provider",
-      choices=["litert", "openai"],
+      choices=["litert", "local-openai"],
       default="litert",
-      help="Local backend: 'litert' (in-process) or 'openai' (local HTTP).",
+      help=(
+          "Local backend: 'litert' (in-process LiteRT-LM) or 'local-openai' "
+          "(local OpenAI-compatible HTTP server on localhost, e.g. Ollama; "
+          "never OpenAI cloud)."
+      ),
   )
   p.add_argument(
       "--model_path",
@@ -216,12 +221,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
   p.add_argument(
       "--model",
       default=DEFAULT_OPENAI_MODEL,
-      help="Model name for the local OpenAI-compatible server.",
+      help=(
+          "Model name for the local OpenAI-compatible server "
+          "(--provider local-openai)."
+      ),
   )
   p.add_argument(
       "--base_url",
       default=DEFAULT_OPENAI_BASE_URL,
-      help="Base URL for the local OpenAI-compatible server.",
+      help=(
+          "Base URL for the local OpenAI-compatible server "
+          "(--provider local-openai)."
+      ),
   )
   p.add_argument(
       "--port",
@@ -301,7 +312,7 @@ def build_agent_config(
   )
   policies = [policy.deny_all()]
 
-  if args.provider == "openai":
+  if args.provider == "local-openai":
     return (
         LocalOpenAIAgentConfig(
             model=args.model,
@@ -318,17 +329,14 @@ def build_agent_config(
   if not os.path.isfile(model_path) and not args.dry_run:
     print(
         f"\nNotice: Model file not found at:\n  {model_path}\n\n"
-        "To import Gemma 4 26B with vision (~16.4 GB; 24 GB+ VRAM/unified\n"
-        "memory recommended; google-antigravity >= 0.1.24, litert-lm >= "
-        "0.19.1):\n"
+        "To import Gemma 4 E2B with vision (~2.6 GB; google-antigravity >= "
+        "0.1.24, litert-lm >= 0.19.1):\n"
         '  pip install -U "google-antigravity>=0.1.24" "litert-lm>=0.19.1"\n'
         "  litert-lm import \\\n"
         "    --from-huggingface-repo="
-        "litert-community/gemma-4-26B-A4B-it-litert-lm \\\n"
-        "    gemma-4-26B-A4B-it-gpu.litertlm gemma4-26b\n\n"
-        "Re-run with gemma-4-26B-A4B-it-gpu.litertlm if you previously "
-        "imported -web.\nOr pass --model_path, --dry_run, or --provider "
-        "openai.\n"
+        "litert-community/gemma-4-E2B-it-litert-lm \\\n"
+        "    gemma-4-E2B-it.litertlm gemma4-e2b\n\n"
+        "Or pass --model_path, --dry_run, or --provider local-openai.\n"
     )
     return None, model_label
 
@@ -562,7 +570,7 @@ class VisionStudioSession:
       litert_store_rel = _relative_litert_store_path(self._config.model_path)
       endpoint_label = None
     else:
-      backend, vision_backend = "openai-http", None
+      backend, vision_backend = "local-openai-http", None
       cache_dir_configured, litert_store_rel = False, None
       endpoint_label = _safe_endpoint_label(self._config.base_url)
 
@@ -1595,7 +1603,7 @@ _STUDIO_HTML_TEMPLATE = r"""<!doctype html>
     dashboard: { file: "analytics_wireframe.png", prompt: "Turn this wireframe into a polished dark-mode local inference dashboard with a sidebar, three KPI tiles, and a clean recent turns table." },
     card: { file: "release_card_sketch.png", prompt: "Convert this release card sketch into a modern centered feature showcase page with crisp typography, subtle borders, and a primary CTA button." }
   };
-  const isLT = (s) => !s || s.provider !== "openai";
+  const isLT = (s) => !s || s.provider !== "local-openai";
   const fmtS = (v) => (typeof v === "number" && !Number.isNaN(v) ? v.toFixed(2) + "s" : "--");
   const showBanner = (m, info) => { const b = $("status-banner"); b.textContent = m; b.classList.remove("hidden", "banner-info"); if (info) b.classList.add("banner-info"); };
   const clearBanner = () => { $("status-banner").textContent = ""; $("status-banner").classList.add("hidden"); };
@@ -1603,7 +1611,7 @@ _STUDIO_HTML_TEMPLATE = r"""<!doctype html>
   function sdkConfigSnippet(s) {
     const cap = "    capabilities=types.CapabilitiesConfig(enabled_tools=types.BuiltinTools.none(), enable_subagents=False, agent_behavior=types.AgentBehavior.MINIMAL),";
     if (!isLT(s)) {
-      return ["from google.antigravity import Agent, LocalOpenAIAgentConfig, from_bytes, types", "from google.antigravity.hooks import policy", "", "config = LocalOpenAIAgentConfig(", "    model=" + JSON.stringify((s && s.model) || "gemma-4-26B-A4B-it") + ",", "    base_url=" + JSON.stringify((s && s.endpoint_label) || "http://localhost:11434/v1") + ",", cap, "    policies=[policy.deny_all()],", ").lightweight()"].join("\n");
+      return ["from google.antigravity import Agent, LocalOpenAIAgentConfig, from_bytes, types", "from google.antigravity.hooks import policy", "", "config = LocalOpenAIAgentConfig(", "    model=" + JSON.stringify((s && s.model) || "gemma-4-E2B-it") + ",", "    base_url=" + JSON.stringify((s && s.endpoint_label) || "http://localhost:11434/v1") + ",", cap, "    policies=[policy.deny_all()],", ").lightweight()"].join("\n");
     }
     const needsOs = Boolean(s && (s.litert_store_rel || s.cache_dir_configured));
     const mLine = s && s.litert_store_rel ? "model_path = os.path.expanduser(" + JSON.stringify("~/.litert-lm/models/" + s.litert_store_rel) + ")" : "model_path = " + JSON.stringify("/path/to/" + ((s && s.model) || "model.litertlm")) + "  # local .litertlm checkpoint";
@@ -1615,7 +1623,7 @@ _STUDIO_HTML_TEMPLATE = r"""<!doctype html>
   function updateHeader(s, mode) {
     const lt = isLT(s);
     if (s && s.model) {
-      $("model-subtitle").textContent = (lt ? "LiteRT-LM On-Device" : "Local OpenAI Server") + " · " + s.model;
+      $("model-subtitle").textContent = (lt ? "LiteRT-LM On-Device" : "Local OpenAI-Compatible Server") + " · " + s.model;
       $("offline-chip").textContent = lt ? "100% On-Device · Zero API Keys" : "Local Server · Zero Cloud Keys";
     }
     $("intro-copy").textContent = lt
@@ -1635,7 +1643,7 @@ _STUDIO_HTML_TEMPLATE = r"""<!doctype html>
     } else { pill.classList.add("pill-ready"); $("runtime-label").textContent = "Ready · Cold Session"; }
     $("sdk-config-code").textContent = sdkConfigSnippet(s);
     const pills = $("sdk-posture-pills"); pills.replaceChildren();
-    [lt ? "LiteRT backend: " + ((s && s.backend) || "gpu") : "Provider: openai", lt ? "Vision: " + ((s && s.vision_backend) || "auto") : "Preset: .lightweight()", "Tools: " + ((s && typeof s.tools_count === "number") ? s.tools_count : 0), String((s && s.policy_mode) || "policy.deny_all()"), 'Preview: sandbox=""'].forEach((l) => pills.appendChild(el("span", "pill", l)));
+    [lt ? "LiteRT backend: " + ((s && s.backend) || "gpu") : "Provider: local-openai", lt ? "Vision: " + ((s && s.vision_backend) || "auto") : "Preset: .lightweight()", "Tools: " + ((s && typeof s.tools_count === "number") ? s.tools_count : 0), String((s && s.policy_mode) || "policy.deny_all()"), 'Preview: sandbox=""'].forEach((l) => pills.appendChild(el("span", "pill", l)));
     const n = (s && s.turn_count) || 0, tw = n === 1 ? "turn" : "turns";
     $("sdk-session-pill").textContent = n === 0 ? "Cold Session · 0 turns" : (s && s.prefix_cache_warm ? (lt ? "Persistent Agent · KV Cache Warm (" : "Persistent Agent (") + n + " " + tw + ")" : "Persistent Agent · Cold Prefill Next (" + n + " " + tw + ")");
   }
@@ -2075,12 +2083,11 @@ async def run_studio_server(
   try:
     if provider == "litert":
       print(
-          "Starting persistent LiteRT-LM session... (first launch compiles "
-          "shaders and may take 1-2 min; 24 GB+ VRAM/unified memory "
-          "recommended for Gemma 4 26B)"
+          "Starting persistent LiteRT-LM session... (first GPU launch "
+          "compiles shaders and may take 1-2 min)"
       )
     else:
-      print("Starting persistent local OpenAI agent session...")
+      print("Starting persistent local OpenAI-compatible agent session...")
     try:
       await session.start()
     except (
@@ -2100,7 +2107,7 @@ async def run_studio_server(
     title = (
         "Antigravity Vision Studio (100% On-Device · LiteRT-LM)"
         if provider == "litert"
-        else "Antigravity Vision Studio (Local OpenAI Server)"
+        else "Antigravity Vision Studio (Local OpenAI-Compatible Server)"
     )
     print(
         f"{'=' * 64}\n{title}\n{'=' * 64}\n"

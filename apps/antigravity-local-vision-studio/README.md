@@ -12,14 +12,14 @@
 
 ---
 
-**Antigravity Local Vision Studio** is a standalone, single-file multimodal web app and CLI built with [`google-antigravity`](https://pypi.org/project/google-antigravity/) (`>= 0.1.24`) and [`litert-lm`](https://pypi.org/project/litert-lm/) (`>= 0.19.1`). It runs Gemma 4 on-device with zero cloud API keys and zero frontend build step, turning UI sketches, wireframes, or screenshots into sandboxed HTML/CSS previews while demonstrating automatic multi-turn KV prefix caching.
+**Antigravity Local Vision Studio** is a standalone, single-file multimodal web app and CLI. Its studio shell UI is pre-baked HTML/CSS/JS served by Python's stdlib `http.server`, while all on-device multimodal generation and multi-turn edits inside the studio are powered at runtime by [`google-antigravity`](https://pypi.org/project/google-antigravity/) (`>= 0.1.24`) and [`litert-lm`](https://pypi.org/project/litert-lm/) (`>= 0.19.1`). It runs Gemma 4 on-device with zero cloud API keys and zero frontend build step, turning UI sketches, wireframes, or screenshots into sandboxed HTML/CSS previews while demonstrating automatic multi-turn KV prefix caching.
 
 ## Video Walkthrough
 
 ![Antigravity Local Vision Studio Walkthrough](assets/demo.gif)
 
 > **Full 1080p walkthrough video (silent, with burned-in captions):** [`assets/demo.mp4`](assets/demo.mp4) (`1920x1080`, 30 fps, `2m 16s`, `3.61 MB`; inline preview [`assets/demo.gif`](assets/demo.gif) is `1200x675`, 5 fps, `4.55 MB`; link opens the GitHub file page for download).
-> Recorded end to end against unmodified `local_vision_studio.py` using `LiteRTAgentConfig` (`google-antigravity` 0.1.24, `litert-lm` 0.20.1) and official `litert-community/gemma-4-E2B-it-litert-lm` (`gemma-4-E2B-it.litertlm`, staged at `~/.litert-lm/models/gemma4-e2b/model.litertlm`) running on CPU (`--backend cpu --vision_backend cpu`, `--cache_dir ~/.litert-lm/cache`). Long CPU startup and inference waits (>10s) are sped up 4x to 12x and noted in the captions; all UI interactions, Turn 2 warm Time to First Token (TTFT), and session reset play at 1x.
+> Recorded end to end against unmodified `local_vision_studio.py` using `LiteRTAgentConfig` (`google-antigravity` 0.1.24, `litert-lm` 0.20.1) and official `litert-community/gemma-4-E2B-it-litert-lm` (`gemma-4-E2B-it.litertlm`, staged at `~/.litert-lm/models/gemma4-e2b/model.litertlm`) on a CPU-only 96-vCPU x86_64 Linux machine with no GPU attached (`--backend cpu --vision_backend cpu`, `--cache_dir ~/.litert-lm/cache`). Long CPU startup and inference waits (>10s) are sped up 4x to 12x and noted in the captions; all UI interactions, Turn 2 warm Time to First Token (TTFT), and session reset play at 1x.
 
 ---
 
@@ -36,7 +36,7 @@
 
 ### Verified Walkthrough Measurements (Gemma 4 E2B on CPU)
 
-Measured live during the walkthrough recording in [`assets/demo.mp4`](assets/demo.mp4) using `gemma-4-E2B-it.litertlm` (`~/.litert-lm/models/gemma4-e2b/model.litertlm`) on CPU (`--backend cpu --vision_backend cpu`, `--cache_dir ~/.litert-lm/cache`). Startup and reset timings were measured by the recording harness rather than printed inside the app UI (startup excludes the preceding `--dry_run` check, which completed in `0.96s`).
+Measured live during the walkthrough recording in [`assets/demo.mp4`](assets/demo.mp4) on a CPU-only 96-vCPU x86_64 Linux machine with no GPU attached, using `gemma-4-E2B-it.litertlm` (`~/.litert-lm/models/gemma4-e2b/model.litertlm`) with `--backend cpu --vision_backend cpu` and `--cache_dir ~/.litert-lm/cache`. Startup and reset timings were measured by the recording harness rather than printed inside the app UI (startup excludes the preceding `--dry_run` check, which completed in `0.96s`).
 
 | Step | Measured Result | What Happened |
 | :--- | :--- | :--- |
@@ -54,9 +54,9 @@ Hardware accelerators (such as Apple Silicon Metal or NVIDIA CUDA GPUs) reduce p
 | Requirement | Details |
 | :--- | :--- |
 | **Python** | Python 3.10+. `litert-lm` 0.20 deprecated Python 3.10 (0.21.0 will require Python 3.11+). |
-| **LiteRT-LM wheels** | For `--provider litert`, `litert-lm-api` (0.19.1 through 0.20.1) publishes desktop wheels for Apple Silicon macOS (`macosx_12_0_arm64`), Linux (`manylinux_2_27_x86_64`, `manylinux_2_27_aarch64`), and Windows x64 (`win_amd64`). No wheels are published for Intel Macs (`x86_64`) or Windows ARM64; on those machines, use `--provider openai` with a local OpenAI-compatible server (`google-antigravity` publishes wheels for both). |
+| **LiteRT-LM wheels** | For `--provider litert`, `litert-lm-api` (0.19.1 through 0.20.1) publishes desktop wheels for Apple Silicon macOS (`macosx_12_0_arm64`), Linux (`manylinux_2_27_x86_64`, `manylinux_2_27_aarch64`), and Windows x64 (`win_amd64`). No wheels are published for Intel Macs (`x86_64`) or Windows ARM64; on those machines, use `--provider local-openai` to connect via `LocalOpenAIAgentConfig` to a local OpenAI-compatible server on `localhost` such as Ollama or LM Studio (`google-antigravity` publishes wheels for both; no cloud API key is used). |
 | **Shell / OS** | `./run.sh` requires Bash (macOS or Linux). On Windows, run commands in PowerShell or Command Prompt using `.venv\Scripts\python local_vision_studio.py` on a single line without `\` line continuations. |
-| **Memory & Disk** | ~2.6 GB to ~16.4 GB disk space depending on checkpoint. Gemma 4 26B A4B is recommended on 24 GB+ VRAM or unified memory. |
+| **Memory & Disk** | ~2.6 GB disk space for the tested Gemma 4 E2B checkpoint (`gemma-4-E2B-it.litertlm`). |
 | **Hugging Face** | No Hugging Face account or token is required. Gemma 4 checkpoints are ungated under the Apache License 2.0. |
 
 On macOS, if `litert-lm import` fails with an SSL certificate error, install `certifi` in the same environment and run `export SSL_CERT_FILE=$(.venv/bin/python -c "import certifi; print(certifi.where())")` before retrying.
@@ -74,45 +74,35 @@ python3 -m venv .venv
 .venv/bin/pip install -U -r requirements.txt
 ```
 
-On macOS or Linux, you can also run `./run.sh --dry_run` to create `.venv` and install `requirements.txt` automatically on Python 3.10+. Passing `--provider openai` to `./run.sh` installs only `google-antigravity>=0.1.24` and skips `litert-lm`. On Windows, replace `.venv/bin/...` with `.venv\Scripts\...` (for example, `python -m venv .venv` followed by `.venv\Scripts\pip install -U -r requirements.txt`).
+On macOS or Linux, you can also run `./run.sh --dry_run` to create `.venv` and install `requirements.txt` automatically on Python 3.10+. Passing `--provider local-openai` to `./run.sh` installs only `google-antigravity>=0.1.24` and skips `litert-lm` (for running against a local OpenAI-compatible server on `localhost` such as Ollama or LM Studio, still 100% local with no cloud API key). On Windows, replace `.venv/bin/...` with `.venv\Scripts\...` (for example, `python -m venv .venv` followed by `.venv\Scripts\pip install -U -r requirements.txt`).
 
-### 2. Import a Gemma 4 LiteRT-LM vision checkpoint
+### 2. Import the Gemma 4 E2B LiteRT-LM vision checkpoint
 
-Pick a checkpoint that fits your machine's memory (verified against `litert-community` on Hugging Face; sizes in decimal GB):
+Import the compact Gemma 4 E2B checkpoint (~2.6 GB, CPU or GPU; end-to-end tested in `assets/demo.mp4`):
 
 ```bash
-# Recommended on 24 GB+ VRAM or Apple Silicon unified memory (GPU-only, litert-lm >= 0.19.1, ~16.4 GB):
-.venv/bin/litert-lm import \
-  --from-huggingface-repo=litert-community/gemma-4-26B-A4B-it-litert-lm \
-  gemma-4-26B-A4B-it-gpu.litertlm gemma4-26b
-
-# Smaller desktop checkpoints:
-.venv/bin/litert-lm import \
-  --from-huggingface-repo=litert-community/gemma-4-12B-it-litert-lm \
-  gemma-4-12B-it.litertlm gemma4-12b      # GPU, ~6.9 GB
-
-.venv/bin/litert-lm import \
-  --from-huggingface-repo=litert-community/gemma-4-E4B-it-litert-lm \
-  gemma-4-E4B-it.litertlm gemma4-e4b      # CPU or GPU, ~3.7 GB
-
-# Compact desktop checkpoint (CPU or GPU, ~2.6 GB; used in assets/demo.mp4):
 .venv/bin/litert-lm import \
   --from-huggingface-repo=litert-community/gemma-4-E2B-it-litert-lm \
   gemma-4-E2B-it.litertlm gemma4-e2b
 ```
 
-> **Upgrading from an earlier import:** If you previously imported `gemma-4-26B-A4B-it-web.litertlm`, run the 26B command above with `gemma-4-26B-A4B-it-gpu.litertlm` so vision support is enabled on stable `litert-lm >= 0.19.1`. For 12B and E4B, the `-gpu.litertlm` files are optimized for Web/WebGPU; if you previously imported `gemma-4-12B-it-gpu.litertlm` or `gemma-4-E4B-it-gpu.litertlm`, switch to `gemma-4-12B-it.litertlm` or `gemma-4-E4B-it.litertlm` for desktop runs.
-
 ### 3. Launch Antigravity Local Vision Studio
 
+**To reproduce the walkthrough (Gemma 4 E2B on CPU at `http://127.0.0.1:8765`):**
+
 ```bash
-# Default: starts web studio at http://127.0.0.1:8765 using gemma4-26b on GPU
+./run.sh --backend cpu --vision_backend cpu --cache_dir ~/.litert-lm/cache
+```
+
+Alternatively, launch with the default GPU backend:
+
+```bash
 ./run.sh
+```
 
-# Compact Gemma 4 E2B on CPU (matches the walkthrough video):
-MODEL=e2b ./run.sh --backend cpu --vision_backend cpu
+Alternatively, invoke the virtual environment Python directly with an explicit checkpoint path:
 
-# Explicit checkpoint path and disk shader/weight cache directory:
+```bash
 .venv/bin/python local_vision_studio.py \
   --model_path ~/.litert-lm/models/gemma4-e2b/model.litertlm \
   --backend cpu \
@@ -131,11 +121,11 @@ MODEL=e2b ./run.sh --backend cpu --vision_backend cpu
   --image path/to/sketch.png \
   --prompt "Build a responsive landing page from this wireframe."
 
-# Point at a local OpenAI-compatible server (Ollama, LM Studio, vLLM).
-# Replace --model with your server's exact vision-capable model tag
-# (for example, gemma4:26b for Ollama or gemma-4-26B-A4B-it for LM Studio).
-./run.sh --provider openai \
-  --model gemma4:26b \
+# Still 100% local (no OpenAI cloud API): connect via LocalOpenAIAgentConfig
+# to a local OpenAI-compatible server running on localhost (Ollama, LM Studio,
+# or vLLM). Replace --model with your local server's exact vision model tag.
+./run.sh --provider local-openai \
+  --model gemma4:e2b \
   --base_url http://localhost:11434/v1
 ```
 
@@ -145,20 +135,20 @@ MODEL=e2b ./run.sh --backend cpu --vision_backend cpu
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--provider` | `litert` | Local backend: `litert` (Managed on-device `LiteRTAgentConfig`) or `openai` (`LocalOpenAIAgentConfig`). |
-| `--model_path` | `~/.litert-lm/models/gemma4-26b/model.litertlm` | Path to local `.litertlm` checkpoint (`litert` provider). |
+| `--provider` | `litert` | Local backend: `litert` (in-process on-device `LiteRTAgentConfig`) or `local-openai` (`LocalOpenAIAgentConfig` talking to a local OpenAI-compatible HTTP server on `localhost`, such as Ollama or LM Studio; never OpenAI's cloud API). |
+| `--model_path` | `~/.litert-lm/models/gemma4-e2b/model.litertlm` | Path to local `.litertlm` checkpoint (`litert` provider). |
 | `--backend` | `gpu` | LiteRT accelerator backend for text generation (`gpu`, `cpu`, `npu`). |
 | `--vision_backend` | `auto` | LiteRT accelerator backend for the vision encoder (`auto`, `gpu`, `cpu`, `npu`). |
 | `--cache_dir` | *(empty)* | Optional directory for LiteRT compiled shader/weight caches (created automatically if missing; not created under `--dry_run`). |
-| `--model` | `gemma-4-26B-A4B-it` | Model name for `--provider openai`. |
-| `--base_url` | `http://localhost:11434/v1` | Base URL for `--provider openai`. |
+| `--model` | `gemma-4-E2B-it` | Model name for `--provider local-openai` (local server on `localhost`). |
+| `--base_url` | `http://localhost:11434/v1` | Base URL for `--provider local-openai` (local server on `localhost`). |
 | `--port` | `8765` | Loopback TCP port on `127.0.0.1` (`0` selects an ephemeral port). |
 | `--no_open` | `false` | Start the web server without opening the system browser. |
 | `--image` | *(empty)* | Run a single headless multimodal CLI turn on a local PNG or JPEG image file (`<= 6 MB`). |
 | `--prompt` | *(empty)* | Prompt text paired with `--image` (applies only with `--image`; uses a built-in default when omitted). |
 | `--dry_run` | `false` | Validate SDK config and exit without loading the model (does not require `--model_path` to exist). |
 
-When launching with `./run.sh` without an explicit `--model_path`, you can also set `MODEL` (`26b`, `12b`, `e4b`, or `e2b`) to load `~/.litert-lm/models/gemma4-<MODEL>/model.litertlm`, or set `LITERT_MODEL_PATH` to point to a specific `.litertlm` file.
+When launching with `./run.sh` without an explicit `--model_path`, you can also set `LITERT_MODEL_PATH` to point to a specific `.litertlm` file (or set `MODEL` to resolve `~/.litert-lm/models/gemma4-<MODEL>/model.litertlm`).
 
 ---
 
@@ -217,7 +207,7 @@ Run the hermetic test suite (no model weights or network required):
 ## Honest Limitations
 
 - **First-launch shader compilation**: The first GPU launch on a new machine compiles LiteRT-LM shaders and can take 1 to 2 minutes. Passing `--cache_dir` (or using LiteRT-LM's default cache next to `model_path`) speeds up subsequent launches.
-- **CPU vs. GPU speed**: Gemma 4 E2B works on CPU-only machines for testing (about 3.2 minutes per full HTML generation in `assets/demo.mp4`, with 6s to 23s TTFT), while larger checkpoints like Gemma 4 26B A4B require a GPU with 24 GB+ VRAM or unified memory for responsive latency.
+- **CPU vs. GPU speed**: Gemma 4 E2B works on CPU-only machines for testing (about 3.2 minutes per full HTML generation on a 96-vCPU x86_64 Linux host in `assets/demo.mp4`, with 6s to 23s TTFT); hardware accelerators (such as Apple Silicon Metal or NVIDIA CUDA GPUs) provide significantly lower latency.
 - **Token usage telemetry**: `LiteRTAgentConfig` currently does not emit OpenAI-style token usage counts from `litert-lm`, so the UI focuses on live wall-clock TTFT, turn duration, and cold vs. cached speedup rather than synthetic token estimates.
 - **Single-user local session**: Designed for single-developer local use on `127.0.0.1`; concurrent chat requests return HTTP `409 Conflict` while a turn is streaming.
 

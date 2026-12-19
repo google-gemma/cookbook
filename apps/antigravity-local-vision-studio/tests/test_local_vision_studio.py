@@ -225,14 +225,14 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
         "--provider",
         "litert",
         "--model_path",
-        "/nonexistent/gemma4-26b/model.litertlm",
+        "/nonexistent/gemma4-e2b/model.litertlm",
         "--vision_backend",
         "gpu",
         "--dry_run",
     ])
     config, label = local_vision_studio.build_agent_config(args)
     self.assertIsInstance(config, LiteRTAgentConfig)
-    self.assertEqual("gemma4-26b/model.litertlm", label)
+    self.assertEqual("gemma4-e2b/model.litertlm", label)
     self.assertEmpty(config.capabilities.enabled_tools)
     self.assertFalse(config.capabilities.enable_subagents)
     self.assertEqual(
@@ -273,15 +273,15 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
   def test_build_agent_config_openai_applies_lightweight_and_denies_tools(self):
     args = local_vision_studio.parse_args([
         "--provider",
-        "openai",
+        "local-openai",
         "--model",
-        "gemma4:26b",
+        "gemma4:e2b",
         "--base_url",
         "http://127.0.0.1:11434/v1",
     ])
     config, label = local_vision_studio.build_agent_config(args)
     self.assertIsInstance(config, LocalOpenAIAgentConfig)
-    self.assertEqual("gemma4:26b", label)
+    self.assertEqual("gemma4:e2b", label)
     self.assertEmpty(config.capabilities.enabled_tools)
 
   def test_status_snapshot_for_litert_and_openai_configs(self):
@@ -295,13 +295,13 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
     litert_session = local_vision_studio.VisionStudioSession(
         default_litert_cfg,
         provider="litert",
-        model_label="gemma4-26b/model.litertlm",
+        model_label="gemma4-e2b/model.litertlm",
     )
     litert_snap = litert_session.status_snapshot
     self.assertEqual("gpu", litert_snap["backend"])
     self.assertEqual("auto", litert_snap["vision_backend"])
     self.assertEqual(
-        "gemma4-26b/model.litertlm", litert_snap["litert_store_rel"]
+        "gemma4-e2b/model.litertlm", litert_snap["litert_store_rel"]
     )
     self.assertTrue(litert_snap["cache_dir_configured"])
     self.assertIsNone(litert_snap["endpoint_label"])
@@ -320,7 +320,7 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
     self.assertIsNone(custom_snap["litert_store_rel"])
 
     openai_cfg = LocalOpenAIAgentConfig(
-        model="gemma-4-26B-A4B-it",
+        model="gemma-4-E2B-it",
         base_url="http://127.0.0.1:11434/v1",
         capabilities=types.CapabilitiesConfig(
             enabled_tools=types.BuiltinTools.none()
@@ -328,10 +328,10 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
     ).lightweight()
     openai_snap = local_vision_studio.VisionStudioSession(
         openai_cfg,
-        provider="openai",
-        model_label="gemma-4-26B-A4B-it",
+        provider="local-openai",
+        model_label="gemma-4-E2B-it",
     ).status_snapshot
-    self.assertEqual("openai-http", openai_snap["backend"])
+    self.assertEqual("local-openai-http", openai_snap["backend"])
     self.assertIsNone(openai_snap["vision_backend"])
     self.assertEqual("http://127.0.0.1:11434/v1", openai_snap["endpoint_label"])
 
@@ -623,8 +623,8 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
         csrf_token="csrf123",
         initial_status={
             "provider": "litert",
-            "model": "gemma4-26b/model.litertlm",
-            "litert_store_rel": "gemma4-26b/model.litertlm",
+            "model": "gemma4-e2b/model.litertlm",
+            "litert_store_rel": "gemma4-e2b/model.litertlm",
             "turn_count": 0,
             "prefix_cache_warm": False,
         },
@@ -772,7 +772,7 @@ class LocalVisionStudioServerTest(
     self._session = local_vision_studio.VisionStudioSession(
         config,
         provider="litert",
-        model_label="gemma4-26b/model.litertlm",
+        model_label="gemma4-e2b/model.litertlm",
         agent_factory=_agent_factory,
         clock=self._clock,
     )
