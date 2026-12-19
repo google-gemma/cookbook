@@ -53,10 +53,10 @@ Hardware accelerators (such as Apple Silicon Metal or NVIDIA CUDA GPUs) reduce p
 
 | Requirement | Details |
 | :--- | :--- |
-| **Python** | Python 3.10+. `litert-lm` 0.20 deprecated Python 3.10 (0.21.0 will require Python 3.11+). |
-| **LiteRT-LM wheels** | For `--provider litert`, `litert-lm-api` (0.19.1 through 0.20.1) publishes desktop wheels for Apple Silicon macOS (`macosx_12_0_arm64`), Linux (`manylinux_2_27_x86_64`, `manylinux_2_27_aarch64`), and Windows x64 (`win_amd64`). No wheels are published for Intel Macs (`x86_64`) or Windows ARM64; on those machines, use `--provider local-openai` to connect via `LocalOpenAIAgentConfig` to a local OpenAI-compatible server on `localhost` such as Ollama or LM Studio (`google-antigravity` publishes wheels for both; no cloud API key is used). |
+| **Python** | Python 3.11+ recommended (`litert-lm` 0.21.0 requires Python 3.11+; Python 3.10 is still supported via `litert-lm` 0.20.1). |
+| **LiteRT-LM wheels** | For `--provider litert`, `litert-lm-api` (0.21.0+) publishes desktop wheels for Apple Silicon macOS (`macosx_12_0_arm64`), Linux (`manylinux_2_27_x86_64`, `manylinux_2_27_aarch64`), Windows x64 (`win_amd64`), and Windows ARM64 (`win_arm64`, Python 3.11+). Intel Macs (`x86_64`) and Windows ARM64 on Python 3.10 do not have `litert-lm-api` wheels; on those machines, use `--provider local-openai` to connect via `LocalOpenAIAgentConfig` to a local OpenAI-compatible server on `localhost` such as Ollama or LM Studio (`google-antigravity` publishes wheels for all of them; no cloud API key is used). |
 | **Shell / OS** | `./run.sh` requires Bash (macOS or Linux). On Windows, run commands in PowerShell or Command Prompt using `.venv\Scripts\python local_vision_studio.py` on a single line without `\` line continuations. |
-| **Memory & Disk** | ~2.6 GB disk space for the tested Gemma 4 E2B checkpoint (`gemma-4-E2B-it.litertlm`). |
+| **Memory & Disk** | ~2.5 GB (`2.48 GB`) disk space for the tested Gemma 4 E2B checkpoint (`gemma-4-E2B-it.litertlm`). |
 | **Hugging Face** | No Hugging Face account or token is required. Gemma 4 checkpoints are ungated under the Apache License 2.0. |
 
 On macOS, if `litert-lm import` fails with an SSL certificate error, install `certifi` in the same environment and run `export SSL_CERT_FILE=$(.venv/bin/python -c "import certifi; print(certifi.where())")` before retrying.
@@ -78,13 +78,15 @@ On macOS or Linux, you can also run `./run.sh --dry_run` to create `.venv` and i
 
 ### 2. Import the Gemma 4 E2B LiteRT-LM vision checkpoint
 
-Import the compact Gemma 4 E2B checkpoint (~2.6 GB, CPU or GPU; end-to-end tested in `assets/demo.mp4`):
+Import the compact Gemma 4 E2B checkpoint (~2.5 GB, CPU or GPU; end-to-end tested in `assets/demo.mp4`):
 
 ```bash
 .venv/bin/litert-lm import \
   --from-huggingface-repo=litert-community/gemma-4-E2B-it-litert-lm \
   gemma-4-E2B-it.litertlm gemma4-e2b
 ```
+
+> If you previously cached an older text-only checkpoint with the same filename, delete the stale cached file under `~/.litert-lm/cache/huggingface/litert-community/` before re-running `litert-lm import`.
 
 ### 3. Launch Antigravity Local Vision Studio
 
@@ -94,10 +96,10 @@ Import the compact Gemma 4 E2B checkpoint (~2.6 GB, CPU or GPU; end-to-end teste
 ./run.sh --backend cpu --vision_backend cpu --cache_dir ~/.litert-lm/cache
 ```
 
-Alternatively, launch with the default GPU backend:
+Alternatively, launch on GPU (on Gemma 4 E2B, pass `--vision_backend gpu` explicitly so the vision encoder also runs on GPU instead of defaulting to CPU):
 
 ```bash
-./run.sh
+./run.sh --backend gpu --vision_backend gpu
 ```
 
 Alternatively, invoke the virtual environment Python directly with an explicit checkpoint path:
@@ -122,8 +124,8 @@ Alternatively, invoke the virtual environment Python directly with an explicit c
   --prompt "Build a responsive landing page from this wireframe."
 
 # Still 100% local (no OpenAI cloud API): connect via LocalOpenAIAgentConfig
-# to a local OpenAI-compatible server running on localhost (Ollama, LM Studio,
-# or vLLM). Replace --model with your local server's exact vision model tag.
+# to a local OpenAI-compatible server already running on localhost (Ollama,
+# LM Studio, or vLLM). Replace --model with your server's exact vision tag.
 ./run.sh --provider local-openai \
   --model gemma4:e2b \
   --base_url http://localhost:11434/v1

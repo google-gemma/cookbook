@@ -74,23 +74,31 @@ trap cleanup_partial_venv EXIT
 NEED_INSTALL=0
 if [[ "$PROVIDER" == "local-openai" ]]; then
   if [[ ! -x ./.venv/bin/python || ( ! -f ./.venv/.installed-local-openai && ! -f ./.venv/.installed-litert ) ]]; then
-    NEED_INSTALL=1
+    if [[ -x ./.venv/bin/python ]] && ./.venv/bin/python -c "from google.antigravity import LocalOpenAIAgentConfig, from_bytes" >/dev/null 2>&1; then
+      touch ./.venv/.installed-local-openai
+    else
+      NEED_INSTALL=1
+    fi
   fi
 else
   if [[ ! -x ./.venv/bin/python || ! -f ./.venv/.installed-litert ]]; then
-    NEED_INSTALL=1
+    if [[ -x ./.venv/bin/python ]] && ./.venv/bin/python -c "import litert_lm; from google.antigravity import LiteRTAgentConfig, from_bytes; assert hasattr(litert_lm, 'ModelInfo')" >/dev/null 2>&1; then
+      touch ./.venv/.installed-litert
+    else
+      NEED_INSTALL=1
+    fi
   fi
 fi
 
 if [[ "$NEED_INSTALL" -eq 1 ]]; then
-  if [[ ! -x ./.venv/bin/python || ! -f ./.venv/.installed-local-openai ]]; then
+  if [[ ! -x ./.venv/bin/python ]] || ! ./.venv/bin/pip --version >/dev/null 2>&1; then
     echo "==> Creating virtual environment (.venv) and installing dependencies..."
     rm -rf ./.venv
     SETUP_CLEANUP_VENV=1
     python3 -m venv .venv
     ./.venv/bin/pip install --upgrade pip -q
   else
-    echo "==> Installing LiteRT-LM dependencies into existing .venv..."
+    echo "==> Installing missing dependencies into existing .venv..."
   fi
   if [[ "$PROVIDER" == "local-openai" ]]; then
     ./.venv/bin/pip install "google-antigravity>=0.1.24"
@@ -114,7 +122,8 @@ if [[ "$HAS_MODEL_PATH" -eq 0 ]]; then
   if [[ -n "${LITERT_MODEL_PATH:-}" ]]; then
     EXTRA_ARGS+=(--model_path "$LITERT_MODEL_PATH")
   elif [[ -n "${MODEL:-}" ]]; then
-    EXTRA_ARGS+=(--model_path "$HOME/.litert-lm/models/gemma4-${MODEL}/model.litertlm")
+    MODEL_LOWER="$(printf '%s' "$MODEL" | tr '[:upper:]' '[:lower:]')"
+    EXTRA_ARGS+=(--model_path "$HOME/.litert-lm/models/gemma4-${MODEL_LOWER}/model.litertlm")
   fi
 fi
 

@@ -25,7 +25,7 @@ cloud API keys:
    its in-memory KV cache automatically, streams `types.Thought` + `types.Text`
    via `response.chunks`, tracks live TTFT, and shows an SDK Call Inspector.
 
-Prerequisites (google-antigravity >= 0.1.24, litert-lm >= 0.19.1; ~2.6 GB
+Prerequisites (google-antigravity >= 0.1.24, litert-lm >= 0.19.1; ~2.5 GB
 download for Gemma 4 E2B):
   pip install -U "google-antigravity>=0.1.24" "litert-lm>=0.19.1"
   litert-lm import \
@@ -62,6 +62,7 @@ import pathlib
 import queue
 import re
 import secrets
+import socket
 import stat
 import sys
 import tempfile
@@ -301,6 +302,55 @@ def _safe_endpoint_label(base_url: str | None) -> str:
   return "<configured-local-endpoint>"
 
 
+def _checkpoint_supports_vision(model_path: str) -> bool | None:
+  """Returns whether a .litertlm checkpoint advertises vision input support."""
+  try:
+    import litert_lm  # pylint: disable=g-import-not-at-top  # type: ignore[import-not-found]
+  except ImportError:
+    return None
+  model_info_cls = getattr(litert_lm, "ModelInfo", None)
+  if model_info_cls is None:
+    return None
+  try:
+    with model_info_cls(model_path) as model_info:
+      input_modalities = getattr(model_info, "input_modalities", None)
+      vision = getattr(input_modalities, "vision", None)
+      return vision if isinstance(vision, bool) else None
+  except Exception:  # pylint: disable=broad-exception-caught
+    logging.debug(
+        "Could not inspect vision modality for %s via litert_lm.ModelInfo",
+        model_path,
+        exc_info=True,
+    )
+    return None
+
+
+def _check_local_openai_reachable(
+    base_url: str, *, timeout: float = 2.0
+) -> str | None:
+  """Returns an error string if the local OpenAI-compatible port is unreachable."""
+  parsed = urllib.parse.urlsplit(base_url)
+  host = parsed.hostname
+  if not host:
+    return f"Invalid --base_url: {_safe_endpoint_label(base_url)}"
+  try:
+    port = parsed.port
+  except ValueError:
+    return f"Invalid port in --base_url: {_safe_endpoint_label(base_url)}"
+  if port is None:
+    port = 443 if parsed.scheme == "https" else 80
+  try:
+    with socket.create_connection((host, port), timeout=timeout):
+      return None
+  except OSError as err:
+    return (
+        "Could not reach local OpenAI-compatible server at "
+        f"{_safe_endpoint_label(base_url)} ({err}). Start your local server "
+        "(for example, Ollama or LM Studio) before running with "
+        "--provider local-openai."
+    )
+
+
 def build_agent_config(
     args: argparse.Namespace,
 ) -> tuple[LiteRTAgentConfig | LocalOpenAIAgentConfig | None, str]:
@@ -329,14 +379,32 @@ def build_agent_config(
   if not os.path.isfile(model_path) and not args.dry_run:
     print(
         f"\nNotice: Model file not found at:\n  {model_path}\n\n"
-        "To import Gemma 4 E2B with vision (~2.6 GB; google-antigravity >= "
+        "To import Gemma 4 E2B with vision (~2.5 GB; google-antigravity >= "
         "0.1.24, litert-lm >= 0.19.1):\n"
         '  pip install -U "google-antigravity>=0.1.24" "litert-lm>=0.19.1"\n'
         "  litert-lm import \\\n"
         "    --from-huggingface-repo="
         "litert-community/gemma-4-E2B-it-litert-lm \\\n"
         "    gemma-4-E2B-it.litertlm gemma4-e2b\n\n"
-        "Or pass --model_path, --dry_run, or --provider local-openai.\n"
+        "Or pass --model_path, --dry_run, or --provider local-openai.\n",
+        file=sys.stderr,
+    )
+    return None, model_label
+
+  if not args.dry_run and _checkpoint_supports_vision(model_path) is False:
+    print(
+        f"\nError: Checkpoint does not advertise vision input support:\n"
+        f"  {model_path}\n\n"
+        "Import a vision-capable Gemma 4 checkpoint before launching:\n"
+        "  litert-lm import \\\n"
+        "    --from-huggingface-repo="
+        "litert-community/gemma-4-E2B-it-litert-lm \\\n"
+        "    gemma-4-E2B-it.litertlm gemma4-e2b\n\n"
+        "If you previously cached an older text-only file with the same "
+        "filename, delete the stale cached file under\n"
+        "~/.litert-lm/cache/huggingface/litert-community/ before re-running "
+        "litert-lm import.\n",
+        file=sys.stderr,
     )
     return None, model_label
 
@@ -2133,7 +2201,7 @@ async def async_main(args: argparse.Namespace) -> None:
   """Dispatches dry-run, one-shot CLI mode, or the local Vision Studio app."""
   config, model_label = build_agent_config(args)
   if config is None:
-    return
+    raise SystemExit(1)
   if args.dry_run:
     print(
         "[Dry Run] Vision Studio configuration validated:\n"
@@ -2152,6 +2220,11 @@ async def async_main(args: argparse.Namespace) -> None:
       if config.cache_dir:
         print(f"  Cache dir:        {config.cache_dir}")
     return
+  if isinstance(config, LocalOpenAIAgentConfig):
+    reach_err = _check_local_openai_reachable(args.base_url)
+    if reach_err is not None:
+      print(f"Error: {reach_err}", file=sys.stderr)
+      raise SystemExit(1)
   if args.image:
     await run_one_shot_cli(config, image_path=args.image, prompt=args.prompt)
     return

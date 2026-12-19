@@ -28,6 +28,7 @@ import dataclasses
 import os
 import pathlib
 import re
+import socket
 import sys
 import tempfile
 import threading
@@ -250,9 +251,86 @@ class LocalVisionStudioLogicTest(_UnittestCompatMixin):
         "--model_path",
         "/nonexistent/missing.litertlm",
     ])
-    config, label = local_vision_studio.build_agent_config(args)
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+      config, label = local_vision_studio.build_agent_config(args)
     self.assertIsNone(config)
     self.assertEqual("missing.litertlm", label)
+    self.assertIn("Model file not found", err_buf.getvalue())
+
+  def test_build_agent_config_litert_rejects_non_vision_checkpoint(self):
+    model_file = self.create_tempfile(file_path="model.litertlm", content="x")
+
+    class _FakeModalities:
+      def __init__(self, vision: bool):
+        self.vision = vision
+
+    class _FakeModelInfo:
+      def __init__(self, path: str, *, vision: bool):
+        self.path = path
+        self.input_modalities = _FakeModalities(vision)
+
+      def __enter__(self):
+        return self
+
+      def __exit__(self, *_exc):
+        return False
+
+    class _FakeLitertModule:
+      def __init__(self, vision: bool):
+        self._vision = vision
+
+      def ModelInfo(self, path: str):  # pylint: disable=invalid-name
+        return _FakeModelInfo(path, vision=self._vision)
+
+    args = local_vision_studio.parse_args([
+        "--provider",
+        "litert",
+        "--model_path",
+        model_file.full_path,
+    ])
+    err_buf = io.StringIO()
+    with mock.patch.dict(sys.modules, {"litert_lm": _FakeLitertModule(False)}):
+      with contextlib.redirect_stderr(err_buf):
+        config, label = local_vision_studio.build_agent_config(args)
+    self.assertIsNone(config)
+    self.assertTrue(label.endswith("/model.litertlm"), label)
+    self.assertIn("does not advertise vision input support", err_buf.getvalue())
+    self.assertIn("cache/huggingface/litert-community", err_buf.getvalue())
+
+    with mock.patch.dict(sys.modules, {"litert_lm": _FakeLitertModule(True)}):
+      config_ok, _ = local_vision_studio.build_agent_config(args)
+    self.assertIsInstance(config_ok, LiteRTAgentConfig)
+
+  def test_async_main_exits_nonzero_when_model_missing(self):
+    args = local_vision_studio.parse_args([
+        "--provider",
+        "litert",
+        "--model_path",
+        "/nonexistent/missing.litertlm",
+    ])
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+      with self.assertRaises(SystemExit) as ctx:
+        asyncio.run(local_vision_studio.async_main(args))
+    self.assertEqual(1, ctx.exception.code)
+
+  def test_async_main_exits_nonzero_when_local_openai_unreachable(self):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+      s.bind(("127.0.0.1", 0))
+      unused_port = s.getsockname()[1]
+    args = local_vision_studio.parse_args([
+        "--provider",
+        "local-openai",
+        "--base_url",
+        f"http://127.0.0.1:{unused_port}/v1",
+    ])
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+      with self.assertRaises(SystemExit) as ctx:
+        asyncio.run(local_vision_studio.async_main(args))
+    self.assertEqual(1, ctx.exception.code)
+    self.assertIn("Could not reach local OpenAI-compatible server", err_buf.getvalue())
 
   def test_build_agent_config_litert_creates_cache_dir(self):
     model_file = self.create_tempfile(file_path="model.litertlm", content="x")
