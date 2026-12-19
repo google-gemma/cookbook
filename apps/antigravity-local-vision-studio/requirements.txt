@@ -1,0 +1,5 @@
+# Minimum versions verified end-to-end for LiteRT-LM vision support
+# (ModelInfo auto-detection + types.Image.from_file / from_bytes) and
+# automatic multi-turn KV prefix caching.
+google-antigravity>=0.1.24
+litert-lm>=0.19.1

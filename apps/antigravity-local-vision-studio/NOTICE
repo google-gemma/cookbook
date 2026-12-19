@@ -1,0 +1,13 @@
+Antigravity Local Vision Studio
+Copyright 2026 Google LLC
+
+This product includes software developed at Google LLC.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This is a demonstration project accompanying the Google Antigravity Python SDK
+and Gemma 4 LiteRT-LM vision + prefix caching walkthrough. It is not an
+officially supported Google product.
+
+Third-party dependencies are listed in requirements.txt and retain their own
+licenses. Gemma 4 model weights are distributed separately by the LiteRT
+community on Hugging Face under the Apache License 2.0 (ungated).
