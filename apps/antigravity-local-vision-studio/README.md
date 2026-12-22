@@ -56,7 +56,7 @@ Hardware accelerators (such as Apple Silicon Metal or NVIDIA CUDA GPUs) reduce p
 | **Python** | Python 3.11+ recommended (`litert-lm` 0.21.0 requires Python 3.11+; Python 3.10 is still supported via `litert-lm` 0.20.1). |
 | **LiteRT-LM wheels** | For `--provider litert`, `litert-lm-api` (0.21.0+) publishes desktop wheels for Apple Silicon macOS (`macosx_12_0_arm64`), Linux (`manylinux_2_27_x86_64`, `manylinux_2_27_aarch64`), Windows x64 (`win_amd64`), and Windows ARM64 (`win_arm64`, Python 3.11+). Intel Macs (`x86_64`) and Windows ARM64 on Python 3.10 do not have `litert-lm-api` wheels; on those machines, use `--provider local-openai` to connect via `LocalOpenAIAgentConfig` to a local OpenAI-compatible server on `localhost` such as Ollama or LM Studio (`google-antigravity` publishes wheels for all of them; no cloud API key is used). |
 | **Shell / OS** | `./run.sh` requires Bash (macOS or Linux). On Windows, run commands in PowerShell or Command Prompt using `.venv\Scripts\python local_vision_studio.py` on a single line without `\` line continuations. |
-| **Memory & Disk** | ~2.5 GB (`2.48 GB`) disk space for the tested Gemma 4 E2B checkpoint (`gemma-4-E2B-it.litertlm`). |
+| **Memory & Disk** | ~2.5 GB (`2.48 GB`) disk space for the default Gemma 4 E2B checkpoint (`gemma-4-E2B-it.litertlm`). Larger Gemma 4 vision checkpoints (`E4B`, `12B`, `26B-A4B`) use `3.49 GB` to `16.91 GB` of disk space and benefit from 16 GB+ unified memory or GPU VRAM (see [Using Other Gemma 4 Vision Checkpoints](#using-other-gemma-4-vision-checkpoints)). |
 | **Hugging Face** | No Hugging Face account or token is required. Gemma 4 checkpoints are ungated under the Apache License 2.0. |
 
 On macOS, if `litert-lm import` fails with an SSL certificate error, install `certifi` in the same environment and run `export SSL_CERT_FILE=$(.venv/bin/python -c "import certifi; print(certifi.where())")` before retrying.
@@ -130,6 +130,29 @@ Alternatively, invoke the virtual environment Python directly with an explicit c
   --model gemma4:e2b \
   --base_url http://localhost:11434/v1
 ```
+
+### Using Other Gemma 4 Vision Checkpoints
+
+Quickstart defaults to **Gemma 4 E2B** (`gemma4-e2b`), which runs on both CPU and GPU. On machines with 16 GB+ unified memory or discrete GPU VRAM, you can import larger Gemma 4 vision checkpoints for higher HTML/CSS design fidelity and launch them with `MODEL=<alias>`:
+
+| Model | Disk Size | Hugging Face Repo & Desktop Vision File | Import Alias & GPU Launch |
+| :--- | :---: | :--- | :--- |
+| **Gemma 4 E2B** *(default)* | `2.48 GB` | `litert-community/gemma-4-E2B-it-litert-lm`<br>`gemma-4-E2B-it.litertlm` | `gemma4-e2b`<br>`./run.sh --backend gpu --vision_backend gpu` |
+| **Gemma 4 E4B** | `3.49 GB` | `litert-community/gemma-4-E4B-it-litert-lm`<br>`gemma-4-E4B-it.litertlm` | `gemma4-e4b`<br>`MODEL=e4b ./run.sh --backend gpu --vision_backend gpu` |
+| **Gemma 4 12B** | `6.88 GB` | `litert-community/gemma-4-12B-it-litert-lm`<br>`gemma-4-12B-it.litertlm` | `gemma4-12b`<br>`MODEL=12b ./run.sh --backend gpu --vision_backend gpu` |
+| **Gemma 4 26B A4B** *(MoE)* | `16.66 GB` *(0.19.1+)*<br>`16.91 GB` *(0.21.0+)* | `litert-community/gemma-4-26B-A4B-it-litert-lm`<br>`gemma-4-26B-A4B-it-gpu.litertlm` *(or unified `gemma-4-26B-A4B-it.litertlm` on `0.21.0+`)* | `gemma4-26b`<br>`MODEL=26b ./run.sh --backend gpu --vision_backend gpu` |
+
+For example, to import and launch **Gemma 4 12B**:
+
+```bash
+.venv/bin/litert-lm import \
+  --from-huggingface-repo=litert-community/gemma-4-12B-it-litert-lm \
+  gemma-4-12B-it.litertlm gemma4-12b
+
+MODEL=12b ./run.sh --backend gpu --vision_backend gpu --cache_dir ~/.litert-lm/cache
+```
+
+> **Checkpoint filename note:** On `E2B`, `E4B`, and `12B`, import `gemma-4-<SIZE>-it.litertlm` for desktop vision (`-gpu.litertlm` and `-web.litertlm` on those repositories target Web/WebGPU). On `26B-A4B`, `gemma-4-26B-A4B-it-gpu.litertlm` (or unified `gemma-4-26B-A4B-it.litertlm` on `litert-lm >= 0.21.0`) supports desktop GPU vision and Multi-Token Prediction (MTP).
 
 ---
 
